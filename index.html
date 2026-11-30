@@ -1,24 +1,162 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de-CH">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Frost-Worte · Tür 15</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Frost-Worte · Tür 15 · 24times26</title>
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0f172a; color: #e2e8f0;
-         font-family: system-ui, -apple-system, sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
-  .logo { font-size: 72px; }
-  h1 { margin: 8px 0; }
-  p { max-width: 32rem; line-height: 1.5; color: #94a3b8; }
-  a { color: #fbbf24; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#050b14;
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  #ui { position:fixed; left:0; right:0; bottom:0; z-index:5; display:flex; gap:10px; padding:14px; background:linear-gradient(0deg, rgba(5,11,20,.9), transparent); }
+  input { flex:1; font:inherit; font-size:18px; padding:14px; border-radius:14px; border:1px solid rgba(148,163,184,.5); background:rgba(15,23,42,.85); color:#e2e8f0; }
+  button { font:inherit; font-weight:800; border:0; border-radius:14px; padding:14px 18px; font-size:17px; background:#7dd3fc; color:#082f49; cursor:pointer; white-space:nowrap; }
+  button:active { transform:scale(.97); }
+  button.ghost { background:rgba(148,163,184,.25); color:#e2e8f0; border:1px solid rgba(148,163,184,.5); }
+  #label { position:fixed; top:12px; left:0; right:0; text-align:center; color:rgba(186,230,253,.75); font-size:14px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; pointer-events:none; z-index:5; }
 </style>
 </head>
 <body>
-<main>
-  <div class="logo">❄️</div>
-  <h1>Frost-Worte</h1>
-  <p>Getippte Wörter frieren als Eiskristalle an die Scheibe.</p>
-  <p>Tür 15 öffnet am 15. Dezember. · <a href="https://github.com/24times26/mng-overview">24times26</a></p>
-</main>
+<canvas id="cv"></canvas>
+<div id="label">Frost-Worte · wische zum Tauen</div>
+<div id="ui">
+  <input id="word" maxlength="24" placeholder="Wort eingeben …" autocomplete="off">
+  <button id="freezeBtn">❄️ Einfrieren</button>
+  <button id="shotBtn" class="ghost">📸 Screenshot</button>
+  <button id="clearBtn" class="ghost">Neu</button>
+</div>
+<script>
+(() => {
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const word = $('#word'), freezeBtn = $('#freezeBtn'), shotBtn = $('#shotBtn'), clearBtn = $('#clearBtn');
+  let W = 0, H = 0, dpr = 1;
+  let segments = [], seeds = [], growStart = 0, growing = false, frozenWord = '';
+
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paintBase();
+  }
+  function paintBase() {
+    // dunkle Scheibe mit leichtem Verlauf + Rauschen
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0a1626'); g.addColorStop(1, '#050b14');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(148,163,184,.05)';
+    for (let i = 0; i < 160; i++) ctx.fillRect(Math.random() * W, Math.random() * H, 2, 2);
+  }
+  window.addEventListener('resize', () => { resize(); redraw(); });
+  resize();
+
+  function makeCrystal(seed) {
+    // rekursive Verzweigung ab einem Keim
+    function branch(x, y, angle, len, depth, t0) {
+      if (depth <= 0 || len < 2) return t0;
+      const x2 = x + Math.cos(angle) * len, y2 = y + Math.sin(angle) * len;
+      const t1 = t0 + len * 14; // ms pro Segment
+      segments.push({ x1: x, y1: y, x2, y2, t0, t1, w: Math.max(1, depth * 0.9) });
+      const n = depth > 3 ? 2 : 3;
+      for (let i = 0; i < n; i++) {
+        const na = angle + (Math.random() - 0.5) * 1.4;
+        t1 = Math.max(t1, branch(x2, y2, na, len * (0.62 + Math.random() * 0.15), depth - 1, t1));
+      }
+      return t1;
+    }
+    return branch(seed.x, seed.y, seed.a, 26 + Math.random() * 22, 4, 0);
+  }
+
+  function freeze() {
+    const w = word.value.trim();
+    if (!w) { word.focus(); return; }
+    frozenWord = w;
+    segments = []; seeds = [];
+    ctx.clearRect(0, 0, W, H);
+    paintBase();
+    // Keime entlang des Textes platzieren
+    ctx.font = '900 ' + Math.min(64, W / Math.max(6, w.length * 0.9)) + 'px system-ui, sans-serif';
+    const size = parseInt(ctx.font, 10);
+    const totalW = ctx.measureText(w).width;
+    let x = (W - totalW) / 2;
+    const y = H / 2;
+    for (const ch of w) {
+      const cw = ctx.measureText(ch).width;
+      if (ch !== ' ') {
+        seeds.push({ x: x + cw / 2, y: y + size * 0.1, a: -Math.PI / 2 + (Math.random() - 0.5) });
+        if (Math.random() < 0.6) seeds.push({ x: x + cw / 2 + (Math.random() - 0.5) * cw, y: y - size * 0.2, a: -Math.PI / 2 + (Math.random() - 0.5) * 2 });
+      }
+      x += cw;
+    }
+    let maxT = 0;
+    for (const s of seeds) maxT = Math.max(maxT, makeCrystal(s));
+    growStart = performance.now();
+    growing = true;
+    word.value = '';
+    requestAnimationFrame(tick);
+  }
+
+  function redraw() {
+    if (!frozenWord) { paintBase(); return; }
+    const el = growing ? (performance.now() - growStart) : 1e9;
+    paintBase();
+    drawCrystals(el);
+  }
+  function drawCrystals(el) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(186,230,253,.9)';
+    ctx.shadowColor = 'rgba(125,211,252,.8)'; ctx.shadowBlur = 6;
+    ctx.lineCap = 'round';
+    for (const s of segments) {
+      if (el < s.t0) break;
+      const k = Math.min(1, (el - s.t0) / Math.max(1, s.t1 - s.t0));
+      ctx.lineWidth = s.w;
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y1);
+      ctx.lineTo(s.x1 + (s.x2 - s.x1) * k, s.y1 + (s.y2 - s.y1) * k);
+      ctx.stroke();
+    }
+    // das Wort selbst als Eisschrift
+    ctx.font = '900 ' + Math.min(64, W / Math.max(6, frozenWord.length * 0.9)) + 'px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(224,242,254,' + Math.min(1, el / 4500) + ')';
+    ctx.shadowBlur = 18;
+    ctx.fillText(frozenWord, W / 2, H / 2 + Math.min(64, W / Math.max(6, frozenWord.length * 0.9)) * 0.1);
+    ctx.restore();
+  }
+  function tick() {
+    const el = performance.now() - growStart;
+    redraw();
+    if (el < 5200) requestAnimationFrame(tick);
+    else { growing = false; redraw(); }
+  }
+
+  // Wischen taut das Eis
+  let thawing = false;
+  function thawAt(x, y) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    const g = ctx.createRadialGradient(x, y, 4, x, y, 60);
+    g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, 60, 0, 6.29); ctx.fill();
+    ctx.restore();
+  }
+  cv.addEventListener('pointerdown', e => { thawing = true; thawAt(e.clientX, e.clientY); });
+  cv.addEventListener('pointermove', e => { if (thawing) thawAt(e.clientX, e.clientY); });
+  window.addEventListener('pointerup', () => { thawing = false; });
+
+  freezeBtn.addEventListener('click', freeze);
+  word.addEventListener('keydown', e => { if (e.key === 'Enter') freeze(); });
+  clearBtn.addEventListener('click', () => { frozenWord = ''; segments = []; growing = false; paintBase(); });
+  shotBtn.addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.download = 'frost-wort.png';
+    a.href = cv.toDataURL('image/png');
+    a.click();
+  });
+})();
+</script>
 </body>
 </html>

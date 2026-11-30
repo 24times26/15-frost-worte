@@ -6,10 +6,10 @@
 
 ## MVP / PoC
 
-- [ ] Dunkle Glasscheibe (Canvas)
-- [ ] Getippte Wörter werden zu Kristallkeimen
-- [ ] Kristallwachstum mit Verzweigung über 5 s
-- [ ] Wischen taut das Eis, Screenshot
+- [x] Dunkle Glasscheibe (Canvas)
+- [x] Getippte Wörter werden zu Kristallkeimen
+- [x] Kristallwachstum mit Verzweigung über 5 s
+- [x] Wischen taut das Eis, Screenshot
 
 **Fertig, wenn** Text erscheint sichtbar als Eiskristall-Schrift.
 
@@ -34,8 +34,8 @@ Den Inhalt von [`PROMPT.md`](PROMPT.md) in Claude, ChatGPT oder ein anderes Mode
 
 ## Log
 
-- Modell(e):
-- Aktive Prompting-Zeit:
-- Von Hand korrigiert:
-- Bester Prompt:
+- Modell(e): Vibe Code (mistral-large-4-0), umgesetzt auf Basis von PROMPT.md
+- Aktive Prompting-Zeit: 1 Session
+- Von Hand korrigiert: nein
+- Bester Prompt: PROMPT.md unverändert
 - Link: https://24times26.github.io/15-frost-worte/
